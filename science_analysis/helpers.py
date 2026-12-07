@@ -124,68 +124,49 @@ def write_lightcurve(
     prim_header = evt_prim_header #Copy over most values from the event file primary header
     prim_header['DATE'] = datetime.now().isoformat(timespec="seconds")
     prim_header['CREATOR'] = "BC_SCIENCE_ANALYSIS"
-
+    prim_header["TSTART"]   = (time_bine[0], "Start time")
+    prim_header["TSTOP"]    = (time_bine[-1], "Stop time")
     ### Create primary HDU ###
     prim_hdu = fits.PrimaryHDU(header=prim_header)
 
-    ### Create extension data ###
+    ### Create extension header and data ###
+    from . import __version__ as ver # Import the software version __init__.py file
+
+    ext_header = evt_first_header
+    ext_header["RA_OBJ"]   = (obj_ra, "[deg] Object R.A.")
+    ext_header["DEC_OBJ"]  = (obj_dec, "[deg] Object Dec.")
+    ext_header["TIMEDEL"]  = (time_bine[1] - time_bine[0], "Time quantization")
+    ext_header["DEADAPP"]  = evt_first_header.cards["DEADAPP"]
+    ext_header["TELAPSE"]  = (time_bine[-1] - time_bine[0], "TSTOP-TSTART in sec")
+    ext_header["ONTIME"]   = (evt_first_header.get('ONTIME', time_bine[-1] - time_bine[0]), "Sum good time interval in sec")
+    ext_header["TRIG_ID"]  = (evt_first_header.get('TRIG_ID', None), "Trigger id")
+    ext_header["TRIGGER"]  = (evt_first_header.get('TRIGGER', None), "Trigger number")
+    ext_header["TRIGTIME"] = (evt_first_header.get('TRIGTIME', None), "Trigger Time sec since 01 Jan 2025 00:00:00")
+    ext_header["TRIGUTC"]  = (evt_first_header.get('TRIGUTC', None), "Time of Trigger Time in UTC")
+    ext_header["E_MIN"]    = (e_min, "Lower energy boundary")
+    ext_header["E_MAX"]    = (e_max, "High energy boundary")
+    ext_header["E_UNIT"]   = ("keV", "Unit for the energy")
+    ext_header["HDUCLAS1"] = "LIGHTCURVE"
+    ext_header["CREATOR"]  = prim_header.cards["CREATOR"]
+    ext_header["PROCVER"]  = (ver + '.' + evt_first_header['CALDBVER'], "Processing version")
+    ext_header["CALDBVER"] = evt_first_header.cards["CALDBVER"]
+    ext_header["SEQPNUM"]  = (evt_first_header.get("SEQPNUM", 1) + 1 if reprocessing else evt_first_header.get("SEQPNUM", 1), "Number of times the dataset has been processed")
+    ext_header["SOFTVER"]  = (ver, "Software version")
+    ext_header["ORIGIN"]   = ("GSFC", "Origin of the FITS file")
+    ext_header["DATE"]     = (datetime.now().isoformat(timespec="seconds"), "File creation date")
+    
     ext_data = fits.ColDefs([
         fits.Column(name="TIME",  format="1D", unit="s",       array=time_bine[1:]),
         fits.Column(name="RATE",  format="1E", unit="count/s", array=lc),
         fits.Column(name="ERROR", format="1E", unit="count/s", array=lc_err),
     ])
-    ext_hdu = fits.BinTableHDU.from_columns(ext_data, name="LIGHTCURVE")
+    
+    ext_hdu = fits.BinTableHDU.from_columns(ext_data, name="LIGHTCURVE", header = ext_header)
 
     ext_hdu.header.comments["TTYPE1"] = "Mission time in sec since 01 Jan 2025 00:00:00"
     ext_hdu.header.comments["TTYPE2"] = "Background subtracted rate"
     ext_hdu.header.comments["TTYPE3"] = "Background subtracted rate error"
 
-    ### create rest of extension header ###
-    from . import __version__ as ver # Import the software version __init__.py file
-
-    ext_hdu.header["TELESCOP"] = evt_first_header.cards["TELESCOP"]
-    ext_hdu.header["INSTRUME"] = evt_first_header.cards["INSTRUME"]
-    ext_hdu.header["DATAMODE"] = evt_first_header.cards["DATAMODE"]
-    ext_hdu.header["OBS_ID"]   = evt_first_header.cards["OBS_ID"]
-    ext_hdu.header["OBS_MODE"] = evt_first_header.cards["OBS_MODE"]
-    ext_hdu.header["RA_OBJ"]   = (obj_ra, "[deg] Object R.A.")
-    ext_hdu.header["DEC_OBJ"]  = (obj_dec, "[deg] Object Dec.")
-    ext_hdu.header["RADECSYS"] = evt_first_header.cards["RADECSYS"]
-    ext_hdu.header["EQUINOX"]  = evt_first_header.cards["EQUINOX"]
-    ext_hdu.header["MJDREFI"]  = evt_first_header.cards["MJDREFI"]
-    ext_hdu.header["MJDREFF"]  = evt_first_header.cards["MJDREFF"]
-    ext_hdu.header["TIMEREF"]  = evt_first_header.cards["TIMEREF"]
-    ext_hdu.header["TASSIGN"]  = evt_first_header.cards["TASSIGN"]
-    ext_hdu.header["TIMESYS"]  = evt_first_header.cards["TIMESYS"]
-    ext_hdu.header["TIMEUNIT"] = evt_first_header.cards["TIMEUNIT"]
-    ext_hdu.header["TIMEPIXR"] = evt_first_header.cards["TIMEPIXR"]
-    ext_hdu.header["TIMEDEL"]  = (time_bine[1] - time_bine[0], "Time quantization")
-    ext_hdu.header["CLOCKAPP"] = evt_first_header.cards["CLOCKAPP"]
-    ext_hdu.header["DATE-OBS"] = evt_first_header.cards["DATE-OBS"]
-    ext_hdu.header["DATE-END"] = evt_first_header.cards["DATE-END"]
-    ext_hdu.header["TSTART"]   = (time_bine[0], "Start time")
-    ext_hdu.header["TSTOP"]    = (time_bine[-1], "Stop time")
-    ext_hdu.header["DEADAPP"]  = evt_first_header.cards["DEADAPP"]
-    ext_hdu.header["TELAPSE"]  = (time_bine[-1] - time_bine[0], "TSTOP-TSTART in sec")
-    ext_hdu.header["ONTIME"]   = (evt_first_header.get('ONTIME', time_bine[-1] - time_bine[0]), "Sum good time interval in sec")
-    ext_hdu.header["TRIG_ID"]  = (evt_first_header.get('TRIG_ID', None), "Trigger id")
-    ext_hdu.header["TRIGGER"]  = (evt_first_header.get('TRIGGER', None), "Trigger number")
-    ext_hdu.header["TRIGTIME"] = (evt_first_header.get('TRIGTIME', None), "Trigger Time sec since 01 Jan 2025 00:00:00")
-    ext_hdu.header["TRIGUTC"]  = (evt_first_header.get('TRIGUTC', None), "Time of Trigger Time in UTC")
-    ext_hdu.header["E_MIN"]    = (e_min, "Lower energy boundary")
-    ext_hdu.header["E_MAX"]    = (e_max, "High energy boundary")
-    ext_hdu.header["E_UNIT"]   = ("keV", "Unit for the energy")
-    ext_hdu.header["HDUCLASS"] = evt_first_header.cards["HDUCLASS"]
-    ext_hdu.header["HDUCLAS1"] = evt_first_header.cards["HDUCLAS1"]
-    ext_hdu.header["HDUCLAS1"] = "LIGHTCURVE"
-    ext_hdu.header["CREATOR"]  = prim_header.cards["CREATOR"]
-    ext_hdu.header["PROCVER"]  = (ver + '.' + evt_first_header['CALDBVER'], "Processing version")
-    ext_hdu.header["CALDBVER"] = evt_first_header.cards["CALDBVER"]
-    ext_hdu.header["SEQPNUM"]  = (time_bine[-1] - time_bine[0] + 1 if reprocessing else time_bine[-1] - time_bine[0], "Number of times the dataset has been processed")
-    ext_hdu.header["SOFTVER"]  = (ver, "Software version")
-    ext_hdu.header["ORIGIN"]   = ("GSFC", "Origin of the FITS file")
-    ext_hdu.header["DATE"]     = (datetime.now().isoformat(timespec="seconds"), "File creation date")
-    
 
     #Create extension HDU
     hdul_lc = fits.HDUList([prim_hdu, ext_hdu])
