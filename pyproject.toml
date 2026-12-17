@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bc_science_analysis"
-version = "0.2.2"
-requires-python = ">=3.12"
+version = "0.3.0"
+requires-python = ">=3.13, <3.14"
 description = "Scripts for running science analysis on level 1 BlackCAT data."
 authors = [
     {name = "Timothy R Emeigh", email = "tre8@psu.edu"}
@@ -25,9 +25,9 @@ dependencies = [
     "scipy",
 ]
 
+[project.optional-dependencies]
+
 [project.scripts]
-find_peaks = "science_analysis.scripts.find_peaks:main"
-image_observation = "science_analysis.scripts.image_observation:main"
 
 [tool.setuptools]
 include-package-data = true
