@@ -9,7 +9,7 @@ from typing import Any, Optional, overload
 import numpy as np
 import numpy.typing as npt
 
-from science_analysis.bc_instrument import BCInstrument
+from .bc_instrument import BCInstrument
 
 
 class BCImager:
@@ -110,9 +110,24 @@ class BCImager:
         return dph_minsize[::-1]
 
     @cached_property
-    def exposed_area_maps(self) -> dict[int, npt.NDArray[np.float64]]:
-        """Dictionary of exposed area maps for how much area each sky
-        pixel can see on each of the four detectors. Values are in m^2.
+    def coding_map(self) -> npt.NDArray[np.float64]:
+        """Coding map of all four detectors summed."""
+        coding_map = np.sum([coding_map for coding_map in self.coding_maps], axis=0)
+        return coding_map
+
+    @cached_property
+    def coding_maps(
+        self,
+    ) -> tuple[
+        npt.NDArray[np.float64],
+        npt.NDArray[np.float64],
+        npt.NDArray[np.float64],
+        npt.NDArray[np.float64],
+    ]:
+        """Length-four tuple of codings maps for each detector.
+
+        i.e., How much area each sky pixel can see on each of the four
+        detectors. Values are in cm^2.
         """
         sky_yidc, sky_xidc = np.indices(self.image_minshape, dtype=np.float64)
         # TODO: Make the below comment based on CalDB?
@@ -133,7 +148,7 @@ class BCImager:
         min_detys_hit = masky_min - mask_yoffs_m
         max_detys_hit = masky_max - mask_yoffs_m
 
-        det_exposure_dict = {}
+        codings = []
         for det_id in self._instrument.teldef.det_ids:
             [[detx_min, dety_min], [detx_max, dety_max]] = (
                 self._instrument.detector_boxes[det_id]
@@ -153,9 +168,9 @@ class BCImager:
             dety_range_array = dety_max_array - dety_min_array
             dety_range_array[dety_range_array <= 0] = 0
 
-            det_exposure_dict[det_id] = detx_range_array * dety_range_array
+            codings.append(10_000 * detx_range_array * dety_range_array)
 
-        return det_exposure_dict
+        return tuple(codings)
 
     @cached_property
     def image_fftshape(self) -> npt.NDArray[np.int32]:

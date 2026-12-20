@@ -86,9 +86,11 @@ class BCInstrument:
 
     @cached_property
     def detector_area(self) -> float:
-        """Total area of all pixels on a given detector."""
-        detector_area = (self.teldef.raw_xscl * self.teldef.raw_xsiz) * (
-            self.teldef.raw_yscl * self.teldef.raw_ysiz
+        """Total area in cm^2 of all pixels on a single detector."""
+        detector_area = (
+            (self.teldef.raw_xscl * self.teldef.raw_xsiz)
+            * (self.teldef.raw_yscl * self.teldef.raw_ysiz)
+            * 10_000
         )
         return detector_area
 
@@ -127,7 +129,7 @@ class BCInstrument:
 
     @cached_property
     def fpa_area(self) -> float:
-        """Total area of all pixels across the focal plane."""
+        """Total area in cm^2 of all pixels across the focal plane."""
         num_dets = len(self.teldef.det_ids)
         return num_dets * self.detector_area
 
@@ -192,6 +194,11 @@ class BCInstrument:
         return np.array(self._coded_mask.mask_pattern.shape[::-1], dtype=np.uint32)
 
     @cached_property
+    def mask_cell_size_array(self) -> npt.NDArray[np.float64]:
+        """Mask cell sizes along the DETX and DETY axes."""
+        return np.array([self._coded_mask.cdelt1, self._coded_mask.cdelt2], np.float64)
+
+    @cached_property
     def mask_envelope(self) -> npt.NDArray[np.float64]:
         """[[detx_min, dety_min], [detx_max, dety_max]] bounding box
         for the mask.
@@ -203,9 +210,16 @@ class BCInstrument:
         return np.array([mask_mins_arr, mask_maxs_arr], dtype=np.float64)
 
     @cached_property
-    def mask_cell_size_array(self) -> npt.NDArray[np.float64]:
-        """Mask cell sizes along the DETX and DETY axes."""
-        return np.array([self._coded_mask.cdelt1, self._coded_mask.cdelt2], np.float64)
+    def mask_openness(self) -> float:
+        mask_pattern = self.mask_pattern
+        mask_open_cell_fraction = np.sum(mask_pattern) / np.prod(mask_pattern.shape)
+
+        mask_caldb = self._coded_mask
+        mask_cell_area = mask_caldb.cdelt1 * mask_caldb.cdelt2
+        mask_cell_open_area = mask_caldb.maskcelx * mask_caldb.maskcely
+        mask_cell_openness = mask_cell_open_area / mask_cell_area
+
+        return mask_open_cell_fraction * mask_cell_openness
 
     @cached_property
     def dety_pix_size(self) -> float:

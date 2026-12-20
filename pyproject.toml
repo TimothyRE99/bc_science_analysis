@@ -19,8 +19,10 @@ classifiers = [
 dependencies = [
     "astropy",
     "bc_caldb @ git+ssh://git@github.com/BlackCAT-CubeSat/bc_caldb.git",
+    "loguru",
     "numpy",
     "photutils",
+    "polars",
     "reproject",
     "scipy",
 ]
@@ -28,6 +30,12 @@ dependencies = [
 [project.optional-dependencies]
 
 [project.scripts]
+calculate_codings = "science_analysis.scripts.calculate_catalog_codings:main"
+ground_candidates = "science_analysis.scripts.ground_trigger_candidates:main"
+space_candidates = "science_analysis.scripts.space_trigger_candidates:main"
+
+[tool.ruff.format]
+exclude = ["science_analysis/trigger.py"]
 
 [tool.setuptools]
 include-package-data = true
